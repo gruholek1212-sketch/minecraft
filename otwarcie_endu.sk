@@ -1,0 +1,136 @@
+# Otwarcie Endu z pokazem (Skript) - Paper 1.21.4
+# Wymaga: Skript 2.7+ (lub kompatybilny)
+# Ustawienia:
+# - /endu setportal  -> zapisuje lokację centrum portalu Endu (na evencie)
+# - /endu start      -> odpala pokaz + otwiera End
+# - /endu close      -> zamyka End
+# - /endu status     -> pokazuje status
+
+options:
+  prefix: &8[&5End&8] &r
+  show-duration: 35 seconds
+  bossbar-color: purple
+  bossbar-style: solid
+  firework-power: 2
+
+# Zmienne:
+# {end_open} - czy End otwarty
+# {end_portal::x/y/z/world} - srodek portalu Endu
+
+command /endu <text>:
+  permission: endu.admin
+  permission message: {@prefix}&cBrak uprawnien.
+  trigger:
+    if arg-1 is "setportal":
+      set {end_portal::x} to x-coordinate of player
+      set {end_portal::y} to y-coordinate of player
+      set {end_portal::z} to z-coordinate of player
+      set {end_portal::world} to world of player
+      send "{@prefix}&aZapisano centrum portalu Endu: %location of player%" to player
+    else if arg-1 is "start":
+      if {end_open} is true:
+        send "{@prefix}&eEnd jest juz otwarty." to player
+        stop
+      set {end_open} to true
+      broadcast "{@prefix}&aEnd zostal &lotwarty&7!"
+      call showEndOpening()
+      call buildEndPortal()
+    else if arg-1 is "close":
+      if {end_open} is not true:
+        send "{@prefix}&eEnd jest juz zamkniety." to player
+        stop
+      set {end_open} to false
+      broadcast "{@prefix}&cEnd zostal zamkniety."
+    else if arg-1 is "status":
+      if {end_open} is true:
+        send "{@prefix}&aEnd: OTWARTY" to player
+      else:
+        send "{@prefix}&cEnd: ZAMKNIETY" to player
+    else:
+      send "{@prefix}&7Uzycie: /endu setportal|start|close|status" to player
+
+# Blokada wejscia do Endu, gdy zamkniety
+on teleport:
+  if cause of event is end portal:
+    if {end_open} is not true:
+      cancel event
+      send "{@prefix}&cEnd jest jeszcze zamkniety." to player
+
+# Pokaz otwarcia
+function showEndOpening():
+  if {end_portal::world} is set:
+    set {_center} to location({end_portal::x}, {end_portal::y}, {end_portal::z}, {end_portal::world})
+  loop all players:
+    show bossbar "&5Otwarcie Endu" with "&dPrzygotuj sie!" to loop-player
+    set bossbar color of loop-player to {@bossbar-color}
+    set bossbar style of loop-player to {@bossbar-style}
+    set bossbar progress of loop-player to 1
+    send title "&5Otwarcie Endu" with subtitle "&dSzykuj sie na przygode!" to loop-player
+    play sound "minecraft:entity.ender_dragon.growl" at loop-player with volume 1 and pitch 1
+    send action bar "&5Za chwile startuje show Endu..." to loop-player
+
+  if {_center} is set:
+    loop 6 times:
+      spawn 300 of portal at {_center}
+      play sound "minecraft:block.beacon.activate" at {_center} with volume 0.8 and pitch 1.2
+      wait 5 ticks
+
+  wait 3 seconds
+  loop 8 times:
+    loop all players:
+      play sound "minecraft:entity.lightning_bolt.thunder" at loop-player with volume 0.8 and pitch 1
+      spawn lightning effect at loop-player
+    wait 10 ticks
+
+  if {_center} is set:
+    loop 10 times:
+      spawn 250 of end rod at {_center}
+      play sound "minecraft:entity.enderman.scream" at {_center} with volume 0.8 and pitch 1.4
+      wait 8 ticks
+
+  loop 10 times:
+    loop all players:
+      spawn a firework at loop-player:
+        set firework power to {@firework-power}
+        add firework effect with flicker trail colored purple and pink
+        add firework effect with trail colored black and purple
+    wait 12 ticks
+
+  if {_center} is set:
+    loop 6 times:
+      spawn a firework at {_center}:
+        set firework power to {@firework-power}
+        add firework effect with flicker trail colored purple, pink, and black
+      wait 8 ticks
+
+  wait 2 seconds
+  loop all players:
+    send title "&aEnd otwarty!" with subtitle "&fPowodzenia!" to loop-player
+    play sound "minecraft:ui.toast.challenge_complete" at loop-player with volume 0.8 and pitch 1
+    send action bar "&aPortal do Endu jest aktywny!" to loop-player
+
+  if {_center} is set:
+    loop 6 times:
+      spawn 250 of dragon breath at {_center}
+      play sound "minecraft:entity.ender_dragon.flap" at {_center} with volume 0.9 and pitch 0.9
+      wait 10 ticks
+
+  wait {@show-duration}
+  loop all players:
+    delete bossbar of loop-player
+
+# Budowa portalu Endu (opcjonalna)
+function buildEndPortal():
+  if {end_portal::world} is not set:
+    stop
+  set {_w} to {end_portal::world}
+  set {_cx} to {end_portal::x}
+  set {_cy} to {end_portal::y}
+  set {_cz} to {end_portal::z}
+
+  # Buduje klasyczny portal Endu 3x3 (wewnetrzne 3x3 to end_portal)
+  loop -1 to 1:
+    set {_dx} to loop-number
+    loop -1 to 1:
+      set {_dz} to loop-number
+      set block at location({_cx} + {_dx}, {_cy}, {_cz} + {_dz}, {_w}) to end portal
